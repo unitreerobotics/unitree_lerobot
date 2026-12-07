@@ -109,6 +109,8 @@ class JsonDataset:
 
         for camera in cameras:
             image_key = self.camera_to_image_key.get(camera)
+            if image_key is None:
+                continue
 
             for sample_data in episode_data["data"]:
                 image_path = os.path.join(episode_path, sample_data["colors"].get(camera))
@@ -130,7 +132,9 @@ class JsonDataset:
     ) -> dict:
         """Get a training sample from the dataset."""
 
-        file_path = np.random.choice(self.episode_paths) if index is None else self.episode_paths[index]
+        if index is None:
+            index = int(np.random.randint(0, len(self.episode_paths)))
+        file_path = self.episode_paths[index]
         episode_data = self.episodes_data_cached[index]
 
         # Load state and action data
@@ -138,7 +142,7 @@ class JsonDataset:
         state = self._extract_data(episode_data, "states", self.json_state_data_name)
         episode_length = len(state)
         state_dim = state.shape[1] if len(state.shape) == 2 else state.shape[0]
-        action_dim = action.shape[1] if len(action.shape) == 2 else state.shape[0]
+        action_dim = action.shape[1] if len(action.shape) == 2 else action.shape[0]
 
         # Load task description
         task = episode_data.get("text", {}).get("goal", "")
