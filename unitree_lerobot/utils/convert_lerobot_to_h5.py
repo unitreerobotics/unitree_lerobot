@@ -113,12 +113,9 @@ class H5Writer:
             # Write camera images
             for cam_name, images in cameras.items():
                 data_dtype = images[0].dtype
-                shape = (
-                    (episode_length, data_cfg["cam_height"], data_cfg["cam_width"], 3)
-                    if data_dtype == "uint8"
-                    else (episode_length,)
-                )
-                chunks = (1, data_cfg["cam_height"], data_cfg["cam_width"], 3) if data_dtype == "uint8" else (1,)
+                frame_shape = images[0].shape
+                shape = (episode_length, *frame_shape)
+                chunks = (1, *frame_shape)
                 image.create_dataset(cam_name, shape=shape, dtype=data_dtype, chunks=chunks, compression="gzip")
                 # root[f'/observations/images/{cam_name}'][...] = images
 
