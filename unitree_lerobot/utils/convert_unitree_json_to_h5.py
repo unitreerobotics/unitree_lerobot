@@ -84,19 +84,26 @@ class JsonDataset:
         Args:
             episode_data: Dictionary containing episode data
             key: Data key to extract ('states' or 'actions')
-            parts: List of parts to include ('left_arm', 'right_arm')
+            parts: Ordered fields such as 'left_arm.qpos' or 'torso.height'.
 
         Returns:
             Concatenated numpy array of the requested data
         """
         result = []
         for sample_data in episode_data["data"]:
-            data_array = np.array([], dtype=np.float32)
+            values = []
             for part in parts:
-                if part in sample_data[key] and sample_data[key][part] is not None:
-                    qpos = np.array(sample_data[key][part]["qpos"], dtype=np.float32)
-                    data_array = np.concatenate([data_array, qpos])
-            result.append(data_array)
+                name, _, field = part.partition(".")
+                group = sample_data[key].get(name)
+                if group is not None:
+                    # Bare part names in older configurations refer to qpos.
+                    value = group[field or "qpos"]
+                    if value is None:
+                        raise ValueError(f"Missing {key}.{part} at frame {len(result)}")
+                    values.append(np.asarray(value, dtype=np.float32).reshape(-1))
+            if not any(value.size for value in values):
+                raise ValueError(f"No configured {key} found at frame {len(result)}")
+            result.append(np.concatenate(values))
         return np.array(result)
 
     def _parse_images(self, episode_path: str, episode_data) -> dict[str, list[np.ndarray]]:
