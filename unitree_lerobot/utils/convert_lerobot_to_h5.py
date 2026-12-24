@@ -97,7 +97,7 @@ class H5Writer:
             "/observations/qpos": [state],
             "/observations/qvel": [qvel],
             "/action": [action],
-            **{f"/observations/images/{k}": [v] for k, v in cameras.items()},
+            **{f"/observations/images/{k}": [v] for k, v in cameras.items() if not isinstance(v[0], np.void)},
         }
 
         h5_path = os.path.join(self.output_dir, f"episode_{episode_index}.hdf5")
@@ -112,6 +112,12 @@ class H5Writer:
 
             # Write camera images
             for cam_name, images in cameras.items():
+                if isinstance(images[0], np.void):
+                    # JPEG byte counts vary even when the image dimensions are fixed.
+                    encoded = image.create_dataset(cam_name, (episode_length,), dtype=h5py.vlen_dtype(np.uint8))
+                    for index, frame in enumerate(images):
+                        encoded[index] = np.frombuffer(frame, dtype=np.uint8)
+                    continue
                 data_dtype = images[0].dtype
                 shape = (
                     (episode_length, data_cfg["cam_height"], data_cfg["cam_width"], 3)

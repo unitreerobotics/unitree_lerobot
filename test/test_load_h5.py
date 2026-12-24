@@ -58,7 +58,7 @@ def read_hdf5(h5_path: Path, print_structure: bool = True, print_data: bool = Tr
                             # Print statistics
                             sample = (
                                 dataset[0]
-                                if dataset[0].dtype == "uint8"
+                                if dataset.ndim == 4 and dataset.dtype == "uint8"
                                 else cv2.imdecode(np.frombuffer(dataset[0], dtype=np.uint8), cv2.IMREAD_COLOR)
                             )
 
