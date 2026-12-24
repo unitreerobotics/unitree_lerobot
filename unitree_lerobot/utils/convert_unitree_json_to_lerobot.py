@@ -137,7 +137,8 @@ class JsonDataset:
 
         images = defaultdict(list)
 
-        keys = episode_data["data"][0]["colors"].keys()
+        # A camera can be absent from the first frame but present later.
+        keys = dict.fromkeys(key for frame in episode_data["data"] for key in frame.get("colors", {}))
         cameras = [key for key in keys if "depth" not in key]
 
         for camera in cameras:
@@ -145,10 +146,11 @@ class JsonDataset:
             if image_key is None:
                 continue
 
-            for sample_data in episode_data["data"]:
-                relative_path = sample_data["colors"].get(camera)
+            for index, sample_data in enumerate(episode_data["data"]):
+                relative_path = sample_data.get("colors", {}).get(camera)
                 if not relative_path:
-                    continue
+                    # Skipping one image would pair every subsequent image with the wrong state.
+                    raise ValueError(f"Missing image path for {camera} at frame {index} in {episode_path}")
 
                 image_path = os.path.join(episode_path, relative_path)
                 if not os.path.exists(image_path):
