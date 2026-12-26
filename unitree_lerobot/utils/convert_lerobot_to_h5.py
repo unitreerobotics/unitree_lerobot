@@ -38,7 +38,7 @@ class LeRobotDataProcessor:
             step = self.dataset[step_idx]
 
             image_dict = {
-                key.split(".")[2]: cv2.cvtColor(
+                key.split(".", 2)[2]: cv2.cvtColor(
                     np.transpose((value.numpy() * 255).astype(np.uint8), (1, 2, 0)), cv2.COLOR_BGR2RGB
                 )
                 for key, value in step.items()
