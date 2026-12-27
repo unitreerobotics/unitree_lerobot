@@ -918,21 +918,7 @@ class DatasetPlayer(QWidget):
         if not all_files:
             raise RuntimeError("colors 目录中没有找到合法 jpg 帧文件。")
 
-        for frame_id, cam_id, old_path, filename in all_files:
-            if frame_id in delete_frame_set and os.path.exists(old_path):
-                os.remove(old_path)
-
-        remaining = []
-        for filename in os.listdir(colors_dir):
-            match = self.FILE_PATTERN.match(filename)
-            if not match:
-                continue
-
-            frame_id = int(match.group(1))
-            cam_id = int(match.group(2))
-            old_path = os.path.join(colors_dir, filename)
-            remaining.append((frame_id, cam_id, old_path, filename))
-
+        remaining = [record for record in all_files if record[0] not in delete_frame_set]
         if not remaining:
             raise RuntimeError("裁剪后无剩余图片文件。")
 
@@ -946,21 +932,6 @@ class DatasetPlayer(QWidget):
             old_frame_id: new_frame_id
             for new_frame_id, old_frame_id in enumerate(old_frame_ids)
         }
-
-        temp_records = []
-
-        for old_frame_id in old_frame_ids:
-            for cam_id, old_path, old_filename in grouped[old_frame_id]:
-                temp_name = f"__tmp__{old_frame_id:06d}_color_{cam_id}.jpg"
-                temp_path = os.path.join(colors_dir, temp_name)
-                os.rename(old_path, temp_path)
-                temp_records.append((old_frame_id, cam_id, temp_path))
-
-        for old_frame_id, cam_id, temp_path in temp_records:
-            new_frame_id = new_id_map[old_frame_id]
-            new_name = f"{new_frame_id:06d}_color_{cam_id}.jpg"
-            new_path = os.path.join(colors_dir, new_name)
-            os.rename(temp_path, new_path)
 
         with open(json_path, "r", encoding="utf-8") as f:
             json_obj = json.load(f)
@@ -993,24 +964,32 @@ class DatasetPlayer(QWidget):
                         new_colors[color_key] = f"colors/{new_idx:06d}_{color_key}.jpg"
                     new_item["colors"] = new_colors
 
-                if isinstance(new_item.get("depths"), dict):
-                    new_depths = {}
-                    for depth_key, depth_path in new_item["depths"].items():
-                        new_depths[depth_key] = f"depths/{new_idx:06d}_{depth_key}.jpg"
-                    new_item["depths"] = new_depths
-
-                if isinstance(new_item.get("audios"), dict):
-                    new_audios = {}
-                    for audio_key, audio_path in new_item["audios"].items():
-                        new_audios[audio_key] = f"audios/audio_{new_idx:06d}_{audio_key}.npy"
-                    new_item["audios"] = new_audios
-
+                # 仅颜色图像文件重新编号，深度图和音频仍使用原始文件路径。
                 new_data_list.append(new_item)
 
         if not new_data_list:
             raise RuntimeError("裁剪后 data.json 中无剩余帧数据。")
 
         json_obj["data"] = new_data_list
+
+        for frame_id, cam_id, old_path, filename in all_files:
+            if frame_id in delete_frame_set and os.path.exists(old_path):
+                os.remove(old_path)
+
+        temp_records = []
+
+        for old_frame_id in old_frame_ids:
+            for cam_id, old_path, old_filename in grouped[old_frame_id]:
+                temp_name = f"__tmp__{old_frame_id:06d}_color_{cam_id}.jpg"
+                temp_path = os.path.join(colors_dir, temp_name)
+                os.rename(old_path, temp_path)
+                temp_records.append((old_frame_id, cam_id, temp_path))
+
+        for old_frame_id, cam_id, temp_path in temp_records:
+            new_frame_id = new_id_map[old_frame_id]
+            new_name = f"{new_frame_id:06d}_color_{cam_id}.jpg"
+            new_path = os.path.join(colors_dir, new_name)
+            os.rename(temp_path, new_path)
 
         with open(json_path, "w", encoding="utf-8") as f:
             json.dump(json_obj, f, ensure_ascii=False, indent=4)
