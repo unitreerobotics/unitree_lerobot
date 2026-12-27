@@ -169,7 +169,9 @@ class JsonDataset:
     ) -> dict:
         """Get a training sample from the dataset."""
 
-        file_path = np.random.choice(self.episode_paths) if index is None else self.episode_paths[index]
+        if index is None:
+            index = int(np.random.choice(self.episode_ids))
+        file_path = self.episode_paths[index]
         episode_data = self.episodes_data_cached[index]
 
         # Load state and action data
