@@ -50,9 +50,13 @@ class JsonDataset:
         self.episode_paths = []
         self.task_paths = []
 
-        for task_path in glob.glob(os.path.join(self.data_dirs, "*")):
+        root = glob.escape(os.fspath(self.data_dirs))
+        for task_path in glob.glob(os.path.join(root, "*")):
             if os.path.isdir(task_path):
-                episode_paths = glob.glob(os.path.join(task_path, "*"))
+                episode_paths = [
+                    path for path in glob.glob(os.path.join(glob.escape(task_path), "*"))
+                    if os.path.isdir(path)
+                ]
                 if episode_paths:
                     self.task_paths.append(task_path)
                     self.episode_paths.extend(episode_paths)
